@@ -117,3 +117,6 @@ CREATE TABLE IF NOT EXISTS inbox_history (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS inbox_history_owner_idx ON inbox_history (owner_key, created_at DESC);
+
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS site_name text NOT NULL DEFAULT '魔法少女';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS site_avatar text NOT NULL DEFAULT '';

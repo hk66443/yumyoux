@@ -29,6 +29,8 @@ export async function PUT(request: Request) {
       auditKeepDays: Number(body.auditKeepDays),
       queryKeepDays: Number(body.queryKeepDays),
       serverLogHours: Number(body.serverLogHours),
+      siteName: typeof body.siteName === "string" ? body.siteName : "",
+      siteAvatar: typeof body.siteAvatar === "string" ? body.siteAvatar : "",
     })
     return json(await readSettings())
   } catch (error) {

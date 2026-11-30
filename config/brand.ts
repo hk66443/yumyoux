@@ -1,8 +1,10 @@
-import { ChronicleMark } from "@/components/chronicle/logo"
+import { MagicalMark } from "@/components/chronicle/magical-mark"
+
+export const DEFAULT_SITE_NAME = "魔法少女"
 
 export const BRAND = {
-  name: "接码",
+  name: DEFAULT_SITE_NAME,
   tagline: "域名邮箱验证码",
-  mark: ChronicleMark,
+  mark: MagicalMark,
   credits: { show: false, by: "ShadcnStore", href: "https://shadcnstore.com" },
 }

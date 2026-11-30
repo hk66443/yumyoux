@@ -1,15 +1,24 @@
 import { BRAND } from "@/config/brand"
 import { cn } from "@/lib/utils"
 
+import { BrandBadge } from "./brand-badge"
 import { ShadcnStoreMark } from "./shadcnstore-mark"
 
 /** The mark and the name, set in the UI font, from config/brand.ts. */
-export function BrandLogo({ className, markClassName }: { className?: string; markClassName?: string }) {
-  const Mark = BRAND.mark
+export function BrandLogo({
+  className,
+  name = BRAND.name,
+  avatar,
+}: {
+  className?: string
+  markClassName?: string
+  name?: string
+  avatar?: string
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <Mark className={cn("size-6", markClassName)} />
-      {BRAND.name}
+      <BrandBadge name={name} avatar={avatar} />
+      {name}
     </span>
   )
 }

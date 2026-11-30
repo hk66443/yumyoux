@@ -10,6 +10,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { BrandBadge } from "@/components/chronicle/brand-badge"
 import { cn } from "@/lib/utils"
 
 import { Link } from "../framework"
@@ -64,7 +65,6 @@ export interface AppShellProps {
 export function AppShell({ config, badges, actions, aside, home: homeTitle, children }: AppShellProps) {
   const layout = useCustomizer((state) => state.layout)
   const contentWidth = useCustomizer((state) => state.contentWidth)
-  const Brand = config.brand.logo
   const links = [...config.nav.flatMap((group) => group.items), ...config.secondary]
   const home = { title: homeTitle ?? titleFor("/", links) ?? "总览", href: "/" }
   // The shell stays mounted across routes, so the mobile menu closes itself when a link is followed.
@@ -111,10 +111,8 @@ export function AppShell({ config, badges, actions, aside, home: homeTitle, chil
               </SheetContent>
             </Sheet>
             <Link href="/" className="flex items-center gap-2 font-medium">
-              <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <Brand className="size-4" />
-              </span>
-              <span className="sr-only sm:not-sr-only">{config.brand.name}</span>
+              <BrandBadge name={config.brand.name} avatar={config.brand.avatar} className="size-7 rounded-xl" />
+              <span>{config.brand.name}</span>
             </Link>
             <TopNav groups={config.nav} />
             {toolbar}

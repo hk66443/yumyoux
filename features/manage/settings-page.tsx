@@ -1,6 +1,6 @@
 "use client"
 
-import { ClockIcon, GlobeIcon, InboxIcon, RefreshCwIcon, ShieldIcon } from "lucide-react"
+import { ClockIcon, GlobeIcon, InboxIcon, RefreshCwIcon, ShieldIcon, SparklesIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -9,9 +9,10 @@ import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { api, ClientError } from "@/lib/client"
 import { cn } from "@/lib/utils"
+import { BrandBadge } from "@/components/chronicle/brand-badge"
 import { UpdatePanel } from "./update-panel"
 
-type Tab = "inbox" | "access" | "path" | "logs" | "update"
+type Tab = "site" | "inbox" | "access" | "path" | "logs" | "update"
 type Settings = {
   windowMinutes: number
   messageLimit: number
@@ -23,10 +24,13 @@ type Settings = {
   auditKeepDays: number
   queryKeepDays: number
   serverLogHours: number
+  siteName: string
+  siteAvatar: string
 }
 type Domain = { id: string; name: string }
 
 const TABS: { id: Tab; label: string; icon: typeof InboxIcon }[] = [
+  { id: "site", label: "站点", icon: SparklesIcon },
   { id: "inbox", label: "接码规则", icon: InboxIcon },
   { id: "access", label: "访问控制", icon: ShieldIcon },
   { id: "path", label: "后台地址", icon: GlobeIcon },
@@ -35,7 +39,7 @@ const TABS: { id: Tab; label: string; icon: typeof InboxIcon }[] = [
 ]
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<Tab>("inbox")
+  const [tab, setTab] = useState<Tab>("site")
   const [form, setForm] = useState<(Settings & { guestPassword: string }) | undefined>()
   const [savedBase, setSavedBase] = useState("")
   const [domains, setDomains] = useState<Domain[]>([])
@@ -80,7 +84,7 @@ export function SettingsPage() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">设置</h1>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">接码规则、访问控制、日志保留和在线更新。选择上方分类查看对应设置。</p>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">网站名称和头像、接码规则、访问控制、日志保留和在线更新。选择上方分类查看对应设置。</p>
       </div>
       <div className="glass flex flex-wrap gap-2 rounded-3xl p-3">
         {TABS.map((item) => {
@@ -98,6 +102,27 @@ export function SettingsPage() {
         <UpdatePanel />
       ) : (
         <section className="glass rise flex flex-col gap-5 rounded-3xl p-5 sm:p-6">
+          {tab === "site" && (
+            <>
+              <SectionTitle title="站点外观" description="左上角只显示头像和网站名称，点击回到接码首页。名称和头像保存在这台服务上。" />
+              <label className="flex flex-col gap-2 text-sm">
+                网站名称
+                <Input className="h-11 rounded-2xl" value={form.siteName} maxLength={32} onChange={(event) => setForm({ ...form, siteName: event.target.value })} />
+              </label>
+              <div className="flex items-center gap-4 rounded-2xl bg-background/60 px-4 py-3">
+                <BrandBadge name={form.siteName || "魔法少女"} avatar={form.siteAvatar} className="size-12 rounded-2xl" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <p className="text-sm text-muted-foreground">头像使用 PNG、JPG、WEBP 或 GIF，不超过 200KB。留空则用默认月亮标记。</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Input className="h-10 max-w-xs rounded-2xl" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => void readAvatar(event.target.files?.[0], (siteAvatar) => setForm({ ...form, siteAvatar }))} />
+                    {form.siteAvatar && (
+                      <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setForm({ ...form, siteAvatar: "" })}>恢复默认</Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
           {tab === "inbox" && (
             <>
               <SectionTitle title="接码规则" description="控制前台一次能看到多久以内、多少封邮件。" />
@@ -154,6 +179,24 @@ export function SettingsPage() {
       )}
     </div>
   )
+}
+
+function readAvatar(file: File | undefined, onLoad: (value: string) => void) {
+  if (!file) return
+  if (file.size > 200 * 1024) {
+    toast.add({ type: "error", title: "头像请小于 200KB" })
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = () => {
+    const value = typeof reader.result === "string" ? reader.result : ""
+    if (!value.startsWith("data:image/")) {
+      toast.add({ type: "error", title: "头像格式不正确" })
+      return
+    }
+    onLoad(value)
+  }
+  reader.readAsDataURL(file)
 }
 
 function SectionTitle({ title, description }: { title: string; description: string }) {

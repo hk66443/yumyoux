@@ -11,6 +11,7 @@ import { CustomizerProvider } from "@/kit/customizer/customizer-provider"
 import { CustomizerScript } from "@/kit/customizer/customizer-script"
 import { QueryProvider } from "@/kit/data/query-provider"
 import { cn } from "@/lib/utils"
+import { getBrand } from "@/server/settings"
 
 export const dynamic = "force-dynamic"
 
@@ -21,9 +22,12 @@ const mono = JetBrains_Mono({
   variable: "--font-mono",
 })
 
-export const metadata: Metadata = {
-  title: { default: "接码", template: "%s · 接码" },
-  description: "域名邮箱验证码查询。",
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand()
+  return {
+    title: { default: brand.name, template: `%s · ${brand.name}` },
+    description: "域名邮箱验证码查询。",
+  }
 }
 
 export const viewport: Viewport = {

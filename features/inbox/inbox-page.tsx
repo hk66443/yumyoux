@@ -1,7 +1,7 @@
 "use client"
 
-import { ChevronDownIcon, CopyIcon, HistoryIcon, SearchIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { AtSignIcon, CopyIcon, MailIcon, SearchIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -16,6 +16,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { toast } from "@/components/ui/toast"
 import { api, ClientError, formatTime } from "@/lib/client"
 import { cn } from "@/lib/utils"
+
+import { onInboxReplay, publishInboxHistory, takeInboxReplay, type InboxReplay } from "./replay"
 
 type Domain = { id: string; name: string }
 type Message = {
@@ -39,11 +41,10 @@ type HistoryItem = {
   count: number
   at: string
 }
-type SearchInput = { mode: "prefix" | "address"; prefix: string; domain: string; address: string }
 
 export function InboxPage() {
   const [domains, setDomains] = useState<Domain[]>([])
-  const [mode, setMode] = useState<"prefix" | "address">("prefix")
+  const [mode, setMode] = useState<"prefix" | "address">("address")
   const [prefix, setPrefix] = useState("")
   const [domain, setDomain] = useState("")
   const [address, setAddress] = useState("")
@@ -53,24 +54,10 @@ export function InboxPage() {
   const [windowMinutes, setWindowMinutes] = useState<number | null>(null)
   const [messageLimit, setMessageLimit] = useState<number | null>(null)
   const [historyHours, setHistoryHours] = useState(24)
-  const [history, setHistory] = useState<HistoryItem[]>([])
-  const [historyOpen, setHistoryOpen] = useState(true)
   const [selected, setSelected] = useState<Message | null>(null)
+  const searchRef = useRef<(input: InboxReplay) => Promise<void>>(async () => undefined)
 
-  useEffect(() => {
-    api<{ domains: Domain[]; windowMinutes: number; messageLimit: number; historyKeepHours: number; history: HistoryItem[] }>("/api/inbox")
-      .then((result) => {
-        setDomains(result.domains)
-        setDomain(result.domains[0]?.name ?? "")
-        setWindowMinutes(result.windowMinutes)
-        setMessageLimit(result.messageLimit)
-        setHistoryHours(result.historyKeepHours)
-        setHistory(result.history)
-      })
-      .catch(() => setNotice("域名暂时没有加载出来。"))
-  }, [])
-
-  async function search(input: SearchInput) {
+  async function search(input: InboxReplay) {
     setPending(true)
     setNotice(undefined)
     setMessages(null)
@@ -90,9 +77,9 @@ export function InboxPage() {
       setMessages(result.messages)
       setWindowMinutes(result.windowMinutes)
       setMessageLimit(result.limit)
-      setHistory(result.history)
       setHistoryHours(result.historyKeepHours)
       setNotice(result.notice ?? undefined)
+      publishInboxHistory({ history: result.history, hours: result.historyKeepHours })
     } catch (error) {
       setMessages([])
       setNotice(error instanceof ClientError ? error.message : "查询失败。")
@@ -101,25 +88,40 @@ export function InboxPage() {
     }
   }
 
+  searchRef.current = search
+
+  useEffect(() => {
+    api<{ domains: Domain[]; windowMinutes: number; messageLimit: number; historyKeepHours: number; history: HistoryItem[] }>("/api/inbox")
+      .then((result) => {
+        setDomains(result.domains)
+        setDomain((current) => current || result.domains[0]?.name || "")
+        setWindowMinutes(result.windowMinutes)
+        setMessageLimit(result.messageLimit)
+        setHistoryHours(result.historyKeepHours)
+        publishInboxHistory({ history: result.history, hours: result.historyKeepHours })
+      })
+      .catch(() => setNotice("域名暂时没有加载出来。"))
+  }, [])
+
+  useEffect(() => {
+    function apply(replay: InboxReplay) {
+      setMode(replay.mode)
+      setPrefix(replay.prefix)
+      setDomain(replay.domain)
+      setAddress(replay.mode === "address" ? replay.address : "")
+      void searchRef.current(replay)
+    }
+    const queued = takeInboxReplay()
+    if (queued) apply(queued)
+    return onInboxReplay(apply)
+  }, [])
+
   function submit(event: React.FormEvent) {
     event.preventDefault()
     if (pending || (mode === "prefix" && !domain)) return
     if (mode === "prefix" && !prefix.trim()) return
     if (mode === "address" && !address.trim()) return
     void search({ mode, prefix, domain, address })
-  }
-
-  function reuse(item: HistoryItem) {
-    setMode(item.mode)
-    setDomain(item.domain)
-    setPrefix(item.prefix)
-    setAddress(item.mode === "address" ? item.address : "")
-    void search({
-      mode: item.mode,
-      prefix: item.prefix,
-      domain: item.domain,
-      address: item.mode === "address" ? item.address : "",
-    })
   }
 
   async function copy(value: string) {
@@ -132,106 +134,73 @@ export function InboxPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 lg:flex-row lg:items-start">
-      <aside className="glass rise w-full shrink-0 rounded-3xl p-3 lg:sticky lg:top-4 lg:w-72">
-        <button type="button" className="flex w-full items-center gap-2 rounded-2xl px-2 py-2 text-start transition hover:bg-background/60" onClick={() => setHistoryOpen((open) => !open)}>
-          <HistoryIcon className="size-4 text-primary" />
-          <span className="flex-1 text-sm font-medium">最近接收</span>
-          <ChevronDownIcon className={cn("size-4 text-muted-foreground transition-transform", historyOpen && "rotate-180")} />
-        </button>
-        {historyOpen && (
-          <div className="mt-2 flex flex-col gap-2">
-            <p className="px-2 text-xs leading-5 text-muted-foreground">这里保留 {historyHours} 小时内收到过邮件的地址，点一条可以重新读取。</p>
-            {history.length === 0 && <p className="rounded-2xl bg-background/50 px-3 py-4 text-sm text-muted-foreground">还没有接收记录。</p>}
-            {history.map((item, index) => (
-              <button key={item.id} type="button" className="rise rounded-2xl border border-white/40 bg-background/55 px-3 py-3 text-start transition hover:-translate-y-0.5 hover:bg-background/80" style={{ animationDelay: `${index * 40}ms` }} onClick={() => reuse(item)}>
-                <div className="truncate text-sm font-medium">{item.address}</div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="truncate">{item.domain}</span>
-                  <span>{item.count} 封</span>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <div className="rise">
+        <h1 className="text-2xl font-semibold tracking-tight">接码</h1>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+          {windowMinutes == null || messageLimit == null
+            ? "默认填写完整邮箱。也可以改成选择域名后写前缀。"
+            : `默认填写完整邮箱。也可以改成选择域名后写前缀。只看最近 ${windowMinutes} 分钟里最多 ${messageLimit} 封匹配的邮件。`}
+        </p>
+      </div>
+      <section className="glass rise rounded-3xl p-4 sm:p-6">
+        <form onSubmit={submit}>
+          <div className="grid grid-cols-2 gap-3">
+            <ModeButton active={mode === "address"} title="完整邮箱" hint="直接填写收件地址" icon={MailIcon} onClick={() => setMode("address")} />
+            <ModeButton active={mode === "prefix"} title="选后缀" hint="选域名，再写前缀" icon={AtSignIcon} onClick={() => setMode("prefix")} />
+          </div>
+          {mode === "prefix" ? (
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <Input value={prefix} onChange={(event) => setPrefix(event.target.value)} placeholder="前缀" autoComplete="off" className="h-11 rounded-2xl" />
+              <div className="flex h-11 items-center rounded-2xl border bg-background/70 px-3 text-muted-foreground">@</div>
+              <NativeSelect className="h-11 rounded-2xl sm:min-w-48" value={domain} onChange={(event) => setDomain(event.target.value)} disabled={domains.length === 0}>
+                {domains.length === 0 ? <NativeSelectOption value="">暂无域名</NativeSelectOption> : domains.map((item) => <NativeSelectOption key={item.id} value={item.name}>{item.name}</NativeSelectOption>)}
+              </NativeSelect>
+            </div>
+          ) : (
+            <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="abc@example.com" autoComplete="off" className="mt-4 h-11 rounded-2xl" />
+          )}
+          <Button type="submit" className="mt-4 h-11 w-full rounded-2xl" disabled={pending || (mode === "prefix" && (!domain || !prefix.trim())) || (mode === "address" && !address.trim())}>
+            <SearchIcon data-icon="inline-start" />
+            {pending ? "正在查询" : "查询"}
+          </Button>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">仅展示管理员已列入发件白名单的服务商来信。未列入白名单的邮件不会接收，也不会出现在结果中。最近接收过的地址在左侧「接码」里展开，保留 {historyHours} 小时。</p>
+        </form>
+        {notice && <p className="mt-4 text-sm leading-6 text-muted-foreground">{notice}</p>}
+        {messages && messages.length > 0 && (
+          <div className="mt-5 flex flex-col gap-3">
+            {messages.map((message, index) => (
+              <div key={message.id} role="button" tabIndex={0} className="rise rounded-2xl border border-white/40 bg-background/60 p-4 text-start transition hover:-translate-y-0.5 hover:bg-background/85" style={{ animationDelay: `${index * 50}ms` }} onClick={() => setSelected(message)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(message) } }}>
+                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>{formatTime(message.receivedAt)}</span>
+                  <span className="truncate">{message.from}</span>
                 </div>
-                <div className="mt-2 text-xs text-primary">重新读取</div>
-              </button>
+                <div className="mt-2 font-medium">{message.subject}</div>
+                <div className="mt-1 truncate text-sm text-muted-foreground">收件人 {message.to.join("、") || "—"}</div>
+                {message.codes.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {message.codes.map((code) => (
+                      <button key={code} type="button" className="rounded-xl bg-primary/10 px-3 py-1.5 font-mono text-base tracking-wider text-primary transition hover:bg-primary/15" onClick={(event) => { event.stopPropagation(); void copy(code) }}>
+                        <CopyIcon className="me-1 inline size-3.5" />
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         )}
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="rise">
-          <h1 className="text-2xl font-semibold tracking-tight">接码</h1>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            {windowMinutes == null || messageLimit == null
-              ? "填写完整邮箱，或选择域名后写前缀。"
-              : `填写完整邮箱，或选择域名后写前缀。只看最近 ${windowMinutes} 分钟里最多 ${messageLimit} 封匹配的邮件。`}
-          </p>
-        </div>
-        <section className="glass rise rounded-3xl p-4 sm:p-6">
-          <form onSubmit={submit}>
-            <div className="mb-5 grid grid-cols-2 rounded-2xl bg-background/50 p-1 text-sm">
-              {(
-                [
-                  ["address", "完整邮箱"],
-                  ["prefix", "选后缀"],
-                ] as const
-              ).map(([value, label]) => (
-                <button key={value} type="button" className={cn("h-9 rounded-xl transition", mode === value ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} onClick={() => setMode(value)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            {mode === "prefix" ? (
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input value={prefix} onChange={(event) => setPrefix(event.target.value)} placeholder="前缀" autoComplete="off" className="h-11 rounded-2xl" />
-                <div className="flex h-11 items-center rounded-2xl border bg-background/70 px-3 text-muted-foreground">@</div>
-                <NativeSelect className="h-11 rounded-2xl sm:min-w-48" value={domain} onChange={(event) => setDomain(event.target.value)} disabled={domains.length === 0}>
-                  {domains.length === 0 ? <NativeSelectOption value="">暂无域名</NativeSelectOption> : domains.map((item) => <NativeSelectOption key={item.id} value={item.name}>{item.name}</NativeSelectOption>)}
-                </NativeSelect>
-              </div>
-            ) : (
-              <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="abc@example.com" autoComplete="off" className="h-11 rounded-2xl" />
-            )}
-            <Button type="submit" className="mt-4 h-11 w-full rounded-2xl" disabled={pending || (mode === "prefix" && (!domain || !prefix.trim())) || (mode === "address" && !address.trim())}>
-              <SearchIcon data-icon="inline-start" />
-              {pending ? "正在查询" : "查询"}
-            </Button>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">仅展示管理员已列入发件白名单的服务商来信。未列入白名单的邮件不会接收，也不会出现在结果中。</p>
-          </form>
-          {notice && <p className="mt-4 text-sm leading-6 text-muted-foreground">{notice}</p>}
-          {messages && messages.length > 0 && (
-            <div className="mt-5 flex flex-col gap-3">
-              {messages.map((message, index) => (
-                <div key={message.id} role="button" tabIndex={0} className="rise rounded-2xl border border-white/40 bg-background/60 p-4 text-start transition hover:-translate-y-0.5 hover:bg-background/85" style={{ animationDelay: `${index * 50}ms` }} onClick={() => setSelected(message)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(message) } }}>
-                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                    <span>{formatTime(message.receivedAt)}</span>
-                    <span className="truncate">{message.from}</span>
-                  </div>
-                  <div className="mt-2 font-medium">{message.subject}</div>
-                  <div className="mt-1 truncate text-sm text-muted-foreground">收件人 {message.to.join("、") || "—"}</div>
-                  {message.codes.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {message.codes.map((code) => (
-                        <button key={code} type="button" className="rounded-xl bg-primary/10 px-3 py-1.5 font-mono text-base tracking-wider text-primary transition hover:bg-primary/15" onClick={(event) => { event.stopPropagation(); void copy(code) }}>
-                          <CopyIcon className="me-1 inline size-3.5" />
-                          {code}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      </section>
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="glass flex max-h-[min(88vh,860px)] flex-col gap-4 overflow-hidden rounded-3xl p-5 sm:max-w-3xl">
+        <DialogContent className="glass flex h-[min(90vh,920px)] w-[min(1080px,calc(100vw-1.5rem))] max-w-none flex-col gap-4 overflow-hidden rounded-3xl p-6 sm:max-w-none">
           {selected && (
             <>
-              <DialogHeader className="pe-8">
-                <DialogTitle className="text-lg">{selected.subject}</DialogTitle>
+              <DialogHeader className="shrink-0 pe-8">
+                <DialogTitle className="text-xl">{selected.subject}</DialogTitle>
                 <DialogDescription>{formatTime(selected.receivedAt)}</DialogDescription>
               </DialogHeader>
-              <div className="flex flex-col gap-2 text-sm">
+              <div className="flex shrink-0 flex-col gap-2 text-sm">
                 <p>发件人 {selected.fromName ? `${selected.fromName} <${selected.from}>` : selected.from || "—"}</p>
                 <p>收件人 {selected.to.join("、") || "—"}</p>
                 {selected.cc.length > 0 && <p>抄送 {selected.cc.join("、")}</p>}
@@ -246,15 +215,51 @@ export function InboxPage() {
                   </div>
                 )}
               </div>
-              {selected.contentType === "html" && selected.content ? (
-                <iframe title="邮件原文" sandbox="" srcDoc={selected.content} className="min-h-80 w-full flex-1 rounded-2xl border bg-background" />
-              ) : (
-                <pre className="min-h-40 flex-1 overflow-auto rounded-2xl border bg-background/70 p-4 text-sm whitespace-pre-wrap">{selected.content || "这封邮件没有正文。"}</pre>
-              )}
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {selected.contentType === "html" && selected.content ? (
+                  <iframe title="邮件原文" sandbox="" srcDoc={selected.content} className="min-h-[68vh] w-full rounded-2xl border bg-white" />
+                ) : (
+                  <pre className="min-h-[40vh] rounded-2xl border bg-background/70 p-4 text-sm whitespace-pre-wrap">{selected.content || "这封邮件没有正文。"}</pre>
+                )}
+              </div>
             </>
           )}
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function ModeButton({
+  active,
+  title,
+  hint,
+  icon: Icon,
+  onClick,
+}: {
+  active: boolean
+  title: string
+  hint: string
+  icon: typeof MailIcon
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      className={cn(
+        "flex h-16 items-center gap-3 rounded-2xl border px-4 text-start transition",
+        active ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-background text-foreground hover:border-primary/50"
+      )}
+      onClick={onClick}
+    >
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", active ? "bg-primary-foreground/15" : "bg-muted")}>
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className={cn("block truncate text-xs", active ? "text-primary-foreground/80" : "text-muted-foreground")}>{hint}</span>
+      </span>
+    </button>
   )
 }

@@ -13,13 +13,15 @@ import { ShortcutsProvider, useShortcutsHelp } from "@/kit/shortcuts/shortcuts"
 export function ChronicleShell({
   actor,
   adminBase,
+  brand,
   children,
 }: {
   actor: { username: string; role: "admin" | "user" | "guest" }
   adminBase: string | null
+  brand: { name: string; avatar: string }
   children: React.ReactNode
 }) {
-  const site = siteFor(actor, adminBase)
+  const site = siteFor(actor, adminBase, brand)
   const groups = navigation(actor.role, adminBase)
   const links = [...groups.nav.flatMap((group) => group.items), ...groups.secondary]
   return (

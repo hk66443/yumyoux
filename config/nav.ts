@@ -4,7 +4,6 @@ import {
   LayoutDashboardIcon,
   MailIcon,
   ScrollTextIcon,
-  SettingsIcon,
   ShieldCheckIcon,
   UsersIcon,
 } from "lucide-react"
@@ -51,8 +50,6 @@ export function navigation(
         ],
       },
     ],
-    secondary: [
-      { title: "设置", href: `${root}/settings`, icon: SettingsIcon, shortcut: "s" },
-    ],
+    secondary: [],
   }
 }

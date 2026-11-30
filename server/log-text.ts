@@ -40,6 +40,8 @@ export function describeAudit(input: {
       const extra = [
         detail.adminPathChanged ? "更换了后台地址" : "",
         detail.accessPasswordChanged ? "更新了访问密码" : "",
+        detail.siteNameChanged ? "更换了网站名称" : "",
+        detail.avatarChanged ? "更换了网站头像" : "",
       ].filter(Boolean)
       return extra.length ? `${actor} 修改了系统设置，并${extra.join("，")}` : `${actor} 修改了系统设置`
     }

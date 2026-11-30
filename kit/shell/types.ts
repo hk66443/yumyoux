@@ -47,7 +47,7 @@ export interface ShellUser {
 }
 
 export interface ShellConfig {
-  brand: { name: string; logo: LogoComponent }
+  brand: { name: string; logo: LogoComponent; avatar?: string }
   nav: NavGroup[]
   /** Links pinned to the bottom of the sidebar (settings, help). */
   secondary: NavLink[]

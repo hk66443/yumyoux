@@ -614,7 +614,25 @@ export async function readSettings() {
     auditKeepDays: settings.audit_keep_days,
     queryKeepDays: settings.query_keep_days,
     serverLogHours: settings.server_log_hours,
+    siteName: settings.site_name || "魔法少女",
+    siteAvatar: settings.site_avatar || "",
   }
+}
+
+function cleanSiteName(value: string): string {
+  const name = value.trim().replace(/\s+/g, " ")
+  if ([...name].length < 1 || [...name].length > 32) throw new ApiError(400, "BAD_SITE", "网站名称需要 1 到 32 个字。")
+  if (/[\u0000-\u001f]/.test(name)) throw new ApiError(400, "BAD_SITE", "网站名称格式不正确。")
+  return name
+}
+
+function cleanAvatar(value: string): string {
+  const avatar = value.trim()
+  if (!avatar) return ""
+  if (avatar.length > 300_000) throw new ApiError(400, "BAD_AVATAR", "头像请小于 200KB。")
+  if (!/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=\r\n]+$/i.test(avatar))
+    throw new ApiError(400, "BAD_AVATAR", "头像只接受 PNG、JPG、WEBP 或 GIF。")
+  return avatar
 }
 
 export async function updateSettings(
@@ -630,6 +648,8 @@ export async function updateSettings(
     auditKeepDays: number
     queryKeepDays: number
     serverLogHours: number
+    siteName: string
+    siteAvatar: string
   }
 ) {
   if (
@@ -655,6 +675,8 @@ export async function updateSettings(
   const adminBase = normalizeAdminBase(input.adminBase)
   if (!adminBase)
     throw new ApiError(400, "BAD_ADMIN_PATH", "后台路径需要 12 到 64 位小写字母、数字或短横线，且不能使用保留词。")
+  const siteName = cleanSiteName(input.siteName)
+  const siteAvatar = cleanAvatar(input.siteAvatar)
   const current = await getSettings()
   if (input.guestEnabled && !input.guestPassword && !current.guest_password_enc)
     throw new ApiError(400, "GUEST_PASSWORD", "开启访问密码前，请先设置密码。")
@@ -666,6 +688,7 @@ export async function updateSettings(
       guest_password_enc = CASE WHEN $4::text = '' THEN guest_password_enc ELSE $5 END,
       auth_lock_epoch = auth_lock_epoch + $6, admin_base = $7,
       history_keep_hours = $8, audit_keep_days = $9, query_keep_days = $10, server_log_hours = $11,
+      site_name = $12, site_avatar = $13,
       updated_at = now() WHERE id = 1`,
     [
       input.windowMinutes,
@@ -679,6 +702,8 @@ export async function updateSettings(
       input.auditKeepDays,
       input.queryKeepDays,
       input.serverLogHours,
+      siteName,
+      siteAvatar,
     ]
   )
   await purgeRetention({ auditKeepDays: input.auditKeepDays, queryKeepDays: input.queryKeepDays, historyKeepHours: input.historyKeepHours })
@@ -696,6 +721,8 @@ export async function updateSettings(
       guestEnabled: input.guestEnabled,
       accessPasswordChanged: passwordChanged,
       adminPathChanged: adminBase !== current.admin_base,
+      siteNameChanged: siteName !== (current.site_name || "魔法少女"),
+      avatarChanged: siteAvatar !== (current.site_avatar || ""),
     },
   })
 }
