@@ -43,7 +43,7 @@ sh scripts/deploy.sh
 
 3. 打开「域名」，添加后缀并选择微软邮箱。一个启用域名只绑一个邮箱，一个邮箱可以绑多个域名。这里不调用 Cloudflare API，转发要在 Cloudflare 里自己配好。
 4. 打开「白名单」。不填的话，一封邮件都不会返回。
-   - `mail.example.com` 只精确匹配这个发件域名。
+   - `mail.example.com` 或 `@mail.example.com` 只精确匹配这个发件域名。
    - `no-reply@mail.example.com` 只精确匹配这个完整地址。
 5. 打开「设置」。默认看最近 5 分钟里最新的 2 封，可改成 1–60 分钟、1–20 封。
 
@@ -56,9 +56,10 @@ sh scripts/deploy.sh
 - 支持 `name+tag@domain`，按完整地址精确匹配。
 - 输入框按回车即可查询。只手动刷新，不会自动轮询。
 - 列表只显示时间窗内最新的几封。点开可以看收件人、发件人、主题和原文。
-- 收件人先对 To / Cc。这两项都空，才看 `X-Original-To`、`X-Forwarded-To`、`X-CF-Forwarded-To`。对不上就不会放出来。
+- 收件人按完整地址精确匹配，`name+tag` 不会并进不带 tag 的地址。
+- To / Cc 里有这个地址就收。两项都空，或者只写着绑定的微软邮箱时，再看 `X-Original-To`、`X-Forwarded-To`、`X-CF-Forwarded-To` 这些转发头。对不上就不会放出来。
 
-读信先用 Microsoft Graph。时间窗里有信但收件人不符，或授权失败，才会再用 IMAP 试一次。时间窗是空的，不会去打 IMAP。不用邮箱密码登录微软。
+读信先用 Microsoft Graph，收件箱和垃圾箱都看。时间窗里有信但收件人不符，或授权失败，才会再用 IMAP 试一次。两边的时间窗都是空的，不会去打 IMAP。不用邮箱密码登录微软。
 
 ## 用户
 

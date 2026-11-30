@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { redactText, redactValue } from "../redact"
 import { extractCodes } from "./codes"
 import { parseImport } from "./import-parse"
-import { buildAddress, classifyDomain, dedupeByMessageId, matchesRecipient, parseEmail, senderAllowed, withinWindow } from "./match"
+import { buildAddress, classifyDomain, dedupeByMessageId, inboxAddress, matchesRecipient, parseEmail, senderAllowed, withinWindow } from "./match"
 import { sanitizeHtml } from "./sanitize"
 
 describe("addresses", () => {
@@ -28,6 +28,10 @@ describe("mail filtering", () => {
     expect(matchesRecipient("abc@xxx.com", { to: ["ABC@xxx.com"], cc: ["other@xxx.com"], headers: [] })).toBe(true)
     expect(matchesRecipient("abc@xxx.com", { to: [], cc: [], headers: ["X-Original-To: abc@xxx.com"] })).toBe(true)
     expect(matchesRecipient("abc@xxx.com", { to: [], cc: [], headers: [] })).toBe(false)
+    expect(matchesRecipient("abc@xxx.com", { to: ["user@outlook.com"], cc: [], headers: ["X-Original-To: abc@xxx.com"] }, "User@outlook.com")).toBe(true)
+    expect(matchesRecipient("abc@xxx.com", { to: ["other@xxx.com"], cc: [], headers: ["X-Original-To: abc@xxx.com"] }, "user@outlook.com")).toBe(false)
+    expect(matchesRecipient("a+b@xxx.com", { to: ["user@outlook.com"], cc: [], headers: ["a+b@xxx.com"] }, "user@outlook.com")).toBe(true)
+    expect(matchesRecipient("a+b@xxx.com", { to: ["a@xxx.com"], cc: [], headers: ["a+b@xxx.com"] }, "user@outlook.com")).toBe(false)
   })
 
   it("treats an empty whitelist as closed and matches exact domains", () => {
@@ -36,6 +40,13 @@ describe("mail filtering", () => {
     expect(senderAllowed("no-reply@mail.miora.design", [{ value: "miora.design", enabled: true }])).toBe(false)
     expect(senderAllowed("no-reply@mail.miora.design", [{ value: "no-reply@mail.miora.design", enabled: true }])).toBe(true)
     expect(senderAllowed("no-reply@mail.miora.design", [{ value: "mail.miora.design", enabled: false }])).toBe(false)
+    expect(senderAllowed("No Reply <no-reply@mail.miora.design>", [{ value: "mail.miora.design", enabled: true }])).toBe(true)
+  })
+
+  it("rejects an empty prefix without blaming the @ sign", () => {
+    expect(inboxAddress({ mode: "prefix", prefix: "", domain: "xxx.com" })).toEqual({ error: "请填写前缀，并选择已经添加的域名。" })
+    expect(inboxAddress({ mode: "prefix", prefix: "a@b", domain: "xxx.com" })).toEqual({ error: "前缀里不能包含 @，请只写 @ 前面的部分。" })
+    expect(inboxAddress({ mode: "address", address: "abc@xxx.com" })).toEqual({ email: "abc@xxx.com", domain: "xxx.com" })
   })
 
   it("keeps one copy of a message id inside the window", () => {

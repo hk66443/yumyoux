@@ -60,6 +60,8 @@ export function InboxPage() {
   async function search() {
     setPending(true)
     setNotice(undefined)
+    setMessages(null)
+    setSelected(null)
     try {
       const result = await api<{
         messages: Message[]
@@ -87,6 +89,8 @@ export function InboxPage() {
   function submit(event: React.FormEvent) {
     event.preventDefault()
     if (pending || (mode === "prefix" && !domain)) return
+    if (mode === "prefix" && !prefix.trim()) return
+    if (mode === "address" && !address.trim()) return
     void search()
   }
 
@@ -170,7 +174,11 @@ export function InboxPage() {
           <Button
             type="submit"
             className="mt-4 h-10 w-full"
-            disabled={pending || (mode === "prefix" && !domain)}
+            disabled={
+              pending ||
+              (mode === "prefix" && (!domain || !prefix.trim())) ||
+              (mode === "address" && !address.trim())
+            }
           >
             <SearchIcon data-icon="inline-start" />
             {pending ? "正在查询" : "查询"}
@@ -252,7 +260,7 @@ export function InboxPage() {
                   </div>
                 )}
               </div>
-              {selected.contentType === "html" ? (
+              {selected.contentType === "html" && selected.content ? (
                 <iframe
                   title="邮件原文"
                   sandbox=""

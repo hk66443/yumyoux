@@ -63,14 +63,22 @@ export async function counterHit(key: string, seconds: number): Promise<number> 
   if (store) {
     try {
       const count = await store.incr(key)
-      if (count === 1) await store.expire(key, seconds)
+      if (count === 1) {
+        try {
+          await store.expire(key, seconds)
+        } catch {
+          warnRedisOnce()
+        }
+      }
       return count
     } catch {
       warnRedisOnce()
     }
   }
-  const current = Number(live(key) ?? "0") + 1
-  memory.set(key, { value: String(current), expires: Date.now() + seconds * 1000 })
+  const existing = memory.get(key)
+  const fresh = Boolean(existing && existing.expires > Date.now())
+  const current = (fresh ? Number(existing?.value ?? "0") : 0) + 1
+  memory.set(key, { value: String(current), expires: fresh && existing ? existing.expires : Date.now() + seconds * 1000 })
   return current
 }
 

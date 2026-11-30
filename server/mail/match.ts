@@ -47,7 +47,7 @@ export function classifyDomain(input: {
 }
 
 export function senderAllowed(from: string, rules: { value: string; enabled: boolean }[]): boolean {
-  const email = parseEmail(from)?.email
+  const email = emailsIn(from)[0] ?? parseEmail(from)?.email
   if (!email) return false
   const domain = email.slice(email.lastIndexOf("@") + 1)
   const active = rules.filter((rule) => rule.enabled).map((rule) => rule.value.trim().toLowerCase())
@@ -55,14 +55,20 @@ export function senderAllowed(from: string, rules: { value: string; enabled: boo
   return active.some((rule) => (rule.includes("@") ? rule === email : rule === domain))
 }
 
-export function matchesRecipient(target: string, input: { to: string[]; cc: string[]; headers: string[] }): boolean {
+export function matchesRecipient(
+  target: string,
+  input: { to: string[]; cc: string[]; headers: string[] },
+  mailboxEmail?: string
+): boolean {
   const wanted = parseEmail(target)?.email
   if (!wanted) return false
   const direct = [...input.to, ...input.cc].flatMap((value) => emailsIn(value))
-  if (direct.length > 0) return direct.includes(wanted)
+  if (direct.includes(wanted)) return true
   const forwarded = input.headers.flatMap((value) => emailsIn(value))
-  if (forwarded.length === 0) return false
-  return forwarded.includes(wanted)
+  if (!forwarded.includes(wanted)) return false
+  if (direct.length === 0) return true
+  const mailbox = mailboxEmail ? parseEmail(mailboxEmail)?.email : undefined
+  return Boolean(mailbox && direct.every((address) => address === mailbox))
 }
 
 export function withinWindow(iso: string, minutes: number, now: number): boolean {
@@ -85,4 +91,22 @@ export function dedupeByMessageId<T extends { messageId: string }>(items: T[]): 
 
 export function buildAddress(prefix: string, domain: string): string {
   return `${prefix.trim()}@${domain.trim()}`.toLowerCase()
+}
+
+export function inboxAddress(input: {
+  mode: string
+  prefix?: string
+  domain?: string
+  address?: string
+}): { email: string; domain: string } | { error: string } {
+  const fullAddress = input.mode === "address"
+  const prefix = input.prefix ?? ""
+  if (!fullAddress && prefix.includes("@")) {
+    return { error: "前缀里不能包含 @，请只写 @ 前面的部分。" }
+  }
+  const parsed = parseEmail(fullAddress ? (input.address ?? "") : `${prefix}@${input.domain ?? ""}`)
+  if (!parsed) {
+    return { error: fullAddress ? "请输入完整邮箱。" : "请填写前缀，并选择已经添加的域名。" }
+  }
+  return { email: parsed.email, domain: parsed.domain }
 }

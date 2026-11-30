@@ -358,12 +358,12 @@ export async function saveRule(
   actor: Actor,
   input: { id?: string; value: string; enabled: boolean }
 ) {
-  const value = input.value.trim().toLowerCase()
+  const value = input.value.trim().toLowerCase().replace(/^@+/, "")
   if (
     !value ||
     value.length > 200 ||
     value.includes(" ") ||
-    (value.includes("@") && !parseEmail(value))
+    (value.includes("@") ? !parseEmail(value) : !DOMAIN.test(value))
   ) {
     throw new ApiError(
       400,
@@ -640,13 +640,14 @@ export async function updateSettings(
   await query(
     `UPDATE app_settings SET window_minutes = $1, message_limit = $2, guest_enabled = $3,
       guest_password_enc = CASE WHEN $4::text = '' THEN guest_password_enc ELSE $5 END,
-      auth_lock_epoch = auth_lock_epoch + 1, updated_at = now() WHERE id = 1`,
+      auth_lock_epoch = auth_lock_epoch + $6, updated_at = now() WHERE id = 1`,
     [
       input.windowMinutes,
       input.messageLimit,
       input.guestEnabled,
       input.guestPassword,
       input.guestPassword ? encrypt(input.guestPassword) : null,
+      passwordChanged || input.guestEnabled !== current.guest_enabled ? 1 : 0,
     ]
   )
   const guestIds = await assertDomainIds(input.guestDomainIds)
