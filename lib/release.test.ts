@@ -38,11 +38,11 @@ describe("revisions", () => {
 describe("changelog", () => {
   it("groups the product notes by minor series", () => {
     const releases = parseChangelog(readFileSync("CHANGELOG.md", "utf8"))
-    expect(releases[0]).toMatchObject({ version: "0.1.1" })
+    expect(releases[0]).toMatchObject({ version: "0.1.2" })
     expect(releases.some((release) => release.version.startsWith("3."))).toBe(false)
     const series = groupReleases(releases)
     expect(series[0]?.label).toBe("0.1 系列")
-    expect(series[0]?.releases[0]?.version).toBe("0.1.1")
+    expect(series[0]?.releases[0]?.version).toBe("0.1.2")
     expect(series[0]?.releases.some((release) => release.version === "0.1.0")).toBe(true)
   })
 })

@@ -45,14 +45,16 @@ export function UserMenuContent({ user }: { user: ShellUser }) {
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuItem render={<Link href="/settings/account" />}>
+        <DropdownMenuItem render={<Link href="/account" />}>
           <BadgeCheckIcon />
           账号
         </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/settings" />}>
-          <SettingsIcon />
-          设置
-        </DropdownMenuItem>
+        {user.settingsHref ? (
+          <DropdownMenuItem render={<Link href={user.settingsHref} />}>
+            <SettingsIcon />
+            设置
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>

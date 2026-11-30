@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { hashPassword } from "./passwords"
 import { one, query, getPool } from "./db"
 import { log } from "./log"
+import { ensureAdminBase } from "./settings"
 
 export async function bootstrap(): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -21,6 +22,8 @@ export async function bootstrap(): Promise<void> {
     await query(`INSERT INTO users (id, username, password_hash, role) VALUES ($1, 'admin', $2, 'admin')`, [crypto.randomUUID(), await hashPassword("admin")])
     log("INFO", "已创建初始管理员")
   }
+  const adminBase = await ensureAdminBase()
+  log("INFO", `后台路径 /${adminBase}`)
   await query(`DELETE FROM audit_logs WHERE at < now() - interval '180 days'`)
   log("INFO", "服务已启动")
 }

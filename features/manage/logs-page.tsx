@@ -39,8 +39,9 @@ function LogPage({ title, description, path, columns, render }: { title: string;
       <div className="overflow-hidden rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b text-left text-muted-foreground"><tr>{columns.map((column) => <th key={column} className="px-4 py-3 font-medium">{column}</th>)}</tr></thead>
-          <tbody>{rows.map((row, index) => <tr key={String(row.id ?? index)} className="border-b last:border-0">{render(row).map((cell) => <td key={cell} className="px-4 py-3">{cell}</td>)}</tr>)}</tbody>
+          <tbody>{rows.map((row, index) => <tr key={String(row.id ?? index)} className="border-b last:border-0">{render(row).map((cell, cellIndex) => <td key={`${index}-${cellIndex}`} className="px-4 py-3">{cell}</td>)}</tr>)}</tbody>
         </table>
+        {rows.length === 0 && <p className="px-4 py-10 text-sm text-muted-foreground">还没有记录。</p>}
       </div>
       <Pager page={page} total={total} onPage={(next) => { setPage(next); load(next) }} />
     </div>

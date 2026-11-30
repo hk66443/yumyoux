@@ -43,6 +43,7 @@ export interface ShellUser {
   name: string
   email: string
   avatar?: string
+  settingsHref?: string | null
 }
 
 export interface ShellConfig {

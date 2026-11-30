@@ -99,3 +99,5 @@ CREATE INDEX IF NOT EXISTS query_logs_at_idx ON query_logs (at DESC);
 INSERT INTO app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS github_repo text NOT NULL DEFAULT '';
+
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS admin_base text NOT NULL DEFAULT '';

@@ -6,6 +6,7 @@ import { parseEmail } from "./mail/match"
 import { parseImport } from "./mail/import-parse"
 import { hashPassword } from "./passwords"
 import { dropGuestSessions, dropUserSessions, type Actor } from "./session"
+import { normalizeAdminBase } from "@/lib/admin-base"
 import { getSettings, guestDomainIds } from "./settings"
 
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/
@@ -606,6 +607,7 @@ export async function readSettings() {
     guestEnabled: settings.guest_enabled,
     guestPasswordSet: Boolean(settings.guest_password_enc),
     guestDomainIds: await guestDomainIds(),
+    adminBase: settings.admin_base,
   }
 }
 
@@ -617,6 +619,7 @@ export async function updateSettings(
     guestEnabled: boolean
     guestPassword: string
     guestDomainIds: string[]
+    adminBase: string
   }
 ) {
   if (
@@ -631,6 +634,9 @@ export async function updateSettings(
     input.messageLimit > 20
   )
     throw new ApiError(400, "BAD_LIMIT", "邮件数量为 1 到 20。")
+  const adminBase = normalizeAdminBase(input.adminBase)
+  if (!adminBase)
+    throw new ApiError(400, "BAD_ADMIN_PATH", "后台路径需要 12 到 64 位小写字母、数字或短横线，且不能使用保留词。")
   const current = await getSettings()
   if (input.guestEnabled && !input.guestPassword && !current.guest_password_enc)
     throw new ApiError(400, "GUEST_PASSWORD", "开启访问密码前，请先设置密码。")
@@ -640,7 +646,7 @@ export async function updateSettings(
   await query(
     `UPDATE app_settings SET window_minutes = $1, message_limit = $2, guest_enabled = $3,
       guest_password_enc = CASE WHEN $4::text = '' THEN guest_password_enc ELSE $5 END,
-      auth_lock_epoch = auth_lock_epoch + $6, updated_at = now() WHERE id = 1`,
+      auth_lock_epoch = auth_lock_epoch + $6, admin_base = $7, updated_at = now() WHERE id = 1`,
     [
       input.windowMinutes,
       input.messageLimit,
@@ -648,6 +654,7 @@ export async function updateSettings(
       input.guestPassword,
       input.guestPassword ? encrypt(input.guestPassword) : null,
       passwordChanged || input.guestEnabled !== current.guest_enabled ? 1 : 0,
+      adminBase,
     ]
   )
   const guestIds = await assertDomainIds(input.guestDomainIds)
@@ -663,6 +670,7 @@ export async function updateSettings(
     detail: {
       guestEnabled: input.guestEnabled,
       accessPasswordChanged: passwordChanged,
+      adminPathChanged: adminBase !== current.admin_base,
     },
   })
 }

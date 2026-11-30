@@ -24,6 +24,7 @@ export async function PUT(request: Request) {
       guestEnabled: body.guestEnabled === true,
       guestPassword: typeof body.guestPassword === "string" ? body.guestPassword : "",
       guestDomainIds,
+      adminBase: typeof body.adminBase === "string" ? body.adminBase : "",
     })
     return json(await readSettings())
   } catch (error) {
