@@ -1,4 +1,6 @@
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
+
+import { cookieSecure } from "@/lib/cookie-secure"
 
 import { randomToken, sha256 } from "./crypto"
 import { one, query } from "./db"
@@ -14,6 +16,15 @@ export type Actor = {
 const COOKIE = "session"
 const MAX_AGE = 60 * 60 * 12
 
+async function secureCookie(): Promise<boolean> {
+  const header = await headers()
+  return cookieSecure({
+    env: process.env.COOKIE_SECURE,
+    forwardedProto: header.get("x-forwarded-proto"),
+    cfVisitor: header.get("cf-visitor"),
+  })
+}
+
 export async function createSession(input: { userId: string | null; kind: "user" | "guest" }): Promise<string> {
   const token = randomToken()
   const id = crypto.randomUUID()
@@ -22,13 +33,13 @@ export async function createSession(input: { userId: string | null; kind: "user"
     [id, input.userId, input.kind, sha256(token)]
   )
   const jar = await cookies()
-  jar.set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.COOKIE_SECURE === "1", path: "/", maxAge: MAX_AGE })
+  jar.set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: await secureCookie(), path: "/", maxAge: MAX_AGE })
   return token
 }
 
 export async function clearSessionCookie(): Promise<void> {
   const jar = await cookies()
-  jar.set(COOKIE, "", { httpOnly: true, sameSite: "lax", secure: process.env.COOKIE_SECURE === "1", path: "/", maxAge: 0 })
+  jar.set(COOKIE, "", { httpOnly: true, sameSite: "lax", secure: await secureCookie(), path: "/", maxAge: 0 })
 }
 
 export async function destroyCurrentSession(): Promise<Actor | null> {

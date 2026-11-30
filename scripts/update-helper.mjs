@@ -220,11 +220,17 @@ async function removeIfStopped(name) {
   if (removed.status >= 300 && removed.status !== 404) throw new Error(`无法清理容器 ${name}。`)
 }
 
+function loopbackHost(ip) {
+  const value = String(ip || "").trim()
+  if (!value || value === "0.0.0.0" || value === "::" || value === "[::]") return "127.0.0.1"
+  return value
+}
+
 function portBindings(info) {
   const bindings = {}
   for (const [port, maps] of Object.entries(info.NetworkSettings?.Ports ?? {})) {
     if (!Array.isArray(maps)) continue
-    const next = maps.filter((item) => item?.HostPort).map((item) => ({ HostIp: item.HostIp || "", HostPort: String(item.HostPort) }))
+    const next = maps.filter((item) => item?.HostPort).map((item) => ({ HostIp: loopbackHost(item.HostIp), HostPort: String(item.HostPort) }))
     if (next.length) bindings[port] = next
   }
   return bindings

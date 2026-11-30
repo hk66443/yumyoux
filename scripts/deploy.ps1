@@ -29,6 +29,7 @@ if (-not (Test-Path .env)) {
   @"
 APP_SECRET=$secret
 POSTGRES_PASSWORD=$db
+APP_BIND=127.0.0.1
 APP_PORT=
 GIT_SHA=$sha
 APP_VERSION=$version
@@ -36,6 +37,7 @@ APP_VERSION=$version
 } else {
   Set-EnvValue "GIT_SHA" $sha
   Set-EnvValue "APP_VERSION" "$version"
+  if (-not (Select-String -Path .env -Pattern '^APP_BIND=' -Quiet)) { Set-EnvValue "APP_BIND" "127.0.0.1" }
 }
 
 docker compose up -d --build
@@ -45,8 +47,7 @@ $port = $Matches[1]
 $url = "http://127.0.0.1:$port"
 Set-Content -Encoding ascii runtime-endpoint.txt $url
 
-$addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -ne "127.0.0.1" -and $_.IPAddress -notlike "169.254.*" } | Select-Object -ExpandProperty IPAddress)
-Write-Output "访问地址"
+Write-Output "本机地址"
 Write-Output $url
-foreach ($address in $addresses) { Write-Output "http://${address}:$port" }
+Write-Output "只监听 127.0.0.1，公网 IP 不能直接访问。反代请指向这个地址。"
 Write-Output "初始账号 admin / admin"
