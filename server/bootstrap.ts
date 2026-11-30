@@ -1,0 +1,26 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { hashPassword } from "./passwords"
+import { one, query, getPool } from "./db"
+import { log } from "./log"
+
+export async function bootstrap(): Promise<void> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      await getPool().query("SELECT 1")
+      break
+    } catch (error) {
+      if (attempt === 19) throw error
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    }
+  }
+  await getPool().query(readFileSync(join(process.cwd(), "server/schema.sql"), "utf8"))
+  const admin = await one(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`)
+  if (!admin) {
+    await query(`INSERT INTO users (id, username, password_hash, role) VALUES ($1, 'admin', $2, 'admin')`, [crypto.randomUUID(), await hashPassword("admin")])
+    log("INFO", "已创建初始管理员")
+  }
+  await query(`DELETE FROM audit_logs WHERE at < now() - interval '180 days'`)
+  log("INFO", "服务已启动")
+}

@@ -1,0 +1,80 @@
+name: mail-inbox
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: mail
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mail -d mail"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+
+  app:
+    image: mail-inbox-app:current
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-0.1.0}
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      DATABASE_URL: postgresql://mail:${POSTGRES_PASSWORD}@postgres:5432/mail
+      REDIS_URL: redis://redis:6379
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET}
+      NODE_ENV: production
+      UPDATE_STATE_DIR: /update-state
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      GIT_SHA: ${GIT_SHA:-unknown}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-}
+    volumes:
+      - update-state:/update-state
+    ports:
+      - "${APP_PORT:-0}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    restart: unless-stopped
+
+  updater:
+    image: mail-inbox-updater:current
+    build:
+      context: .
+      dockerfile: Dockerfile.updater
+    environment:
+      UPDATE_STATE_DIR: /update-state
+      WORKSPACE_DIR: /workspace
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-mail-inbox}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/workspace
+      - ./scripts/update-helper.mjs:/opt/update-helper.mjs:ro
+      - update-state:/update-state
+    depends_on:
+      app:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  update-state:

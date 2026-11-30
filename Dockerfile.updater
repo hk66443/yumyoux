@@ -1,0 +1,8 @@
+FROM node:22-alpine
+RUN apk add --no-cache docker-cli git bash curl ca-certificates
+ENV UPDATE_STATE_DIR=/update-state
+ENV WORKSPACE_DIR=/workspace
+ENV COMPOSE_PROJECT_NAME=mail-inbox
+WORKDIR /opt
+COPY scripts/update-helper.mjs /opt/update-helper.mjs
+CMD ["node", "/opt/update-helper.mjs"]
