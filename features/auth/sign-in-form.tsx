@@ -5,14 +5,13 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { LabelInput } from "@/components/bencho/LabelInput"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { FieldGroup } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { api, ClientError } from "@/lib/client"
 
 import { AuthHeader } from "./auth-shell"
-import { PasswordInput } from "./password-input"
 
 export function SignInForm() {
   const router = useRouter()
@@ -54,15 +53,9 @@ export function SignInForm() {
         <FieldGroup className="gap-5">
           {error && <Alert variant="destructive"><AlertCircleIcon /><AlertDescription>{error}</AlertDescription></Alert>}
           {!guest && (
-            <Field>
-              <FieldLabel htmlFor="username">用户名</FieldLabel>
-              <Input id="username" autoComplete="username" autoFocus className="h-9" value={username} onChange={(event) => setUsername(event.target.value)} />
-            </Field>
+            <LabelInput label="用户名" name="username" autoComplete="username" autoFocus value={username} onChange={setUsername} />
           )}
-          <Field>
-            <FieldLabel htmlFor="password">{guest ? "访问密码" : "密码"}</FieldLabel>
-            <PasswordInput id="password" autoComplete={guest ? "off" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} />
-          </Field>
+          <LabelInput label={guest ? "访问密码" : "密码"} name="password" type="password" autoComplete={guest ? "off" : "current-password"} value={password} onChange={setPassword} />
           <Button type="submit" size="lg" className="h-9 w-full" disabled={pending}>{pending && <Spinner data-icon="inline-start" />}{pending ? "正在登录" : "登录"}</Button>
         </FieldGroup>
       </form>

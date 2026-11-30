@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../kit/kit.css";
+@import "../components/bencho/bencho-tokens.css";
+@import "../components/bencho/LabelInput.css";
+@import "../components/bencho/code-cells.css";
 
 @custom-variant dark (&:is(.dark *));
 
