@@ -57,7 +57,7 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 1rem;
   /* The customizer swaps --font-sans for another of THEME.fonts; headings follow it (kit.css --heading-font). */
   --font-sans: var(--font-hanken), "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
   --background: oklch(0.974 0.006 255);
@@ -159,6 +159,10 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(ellipse at top, color-mix(in oklch, var(--primary) 14%, transparent), transparent 52%),
+      radial-gradient(ellipse at bottom, color-mix(in oklch, var(--accent) 28%, transparent), transparent 46%);
+    background-attachment: fixed;
   }
   html {
     @apply font-sans;
@@ -186,5 +190,33 @@
   header [data-slot="breadcrumb-item"]:not(:last-child),
   header [data-slot="breadcrumb-separator"] {
     display: none;
+  }
+}
+
+.glass {
+  border: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
+  background: color-mix(in oklch, var(--card) 72%, transparent);
+  box-shadow: 0 24px 60px -32px color-mix(in oklch, var(--foreground) 35%, transparent);
+  backdrop-filter: blur(18px);
+}
+
+.rise {
+  animation: rise-in 0.38s ease both;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
   }
 }

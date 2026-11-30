@@ -7,6 +7,8 @@ import { parseImport } from "./mail/import-parse"
 import { hashPassword } from "./passwords"
 import { dropGuestSessions, dropUserSessions, type Actor } from "./session"
 import { normalizeAdminBase } from "@/lib/admin-base"
+import { describeAudit, describeQuery } from "./log-text"
+import { purgeRetention } from "./retention"
 import { getSettings, guestDomainIds } from "./settings"
 
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/
@@ -608,6 +610,10 @@ export async function readSettings() {
     guestPasswordSet: Boolean(settings.guest_password_enc),
     guestDomainIds: await guestDomainIds(),
     adminBase: settings.admin_base,
+    historyKeepHours: settings.history_keep_hours,
+    auditKeepDays: settings.audit_keep_days,
+    queryKeepDays: settings.query_keep_days,
+    serverLogHours: settings.server_log_hours,
   }
 }
 
@@ -620,6 +626,10 @@ export async function updateSettings(
     guestPassword: string
     guestDomainIds: string[]
     adminBase: string
+    historyKeepHours: number
+    auditKeepDays: number
+    queryKeepDays: number
+    serverLogHours: number
   }
 ) {
   if (
@@ -634,6 +644,14 @@ export async function updateSettings(
     input.messageLimit > 20
   )
     throw new ApiError(400, "BAD_LIMIT", "邮件数量为 1 到 20。")
+  if (!Number.isInteger(input.historyKeepHours) || input.historyKeepHours < 1 || input.historyKeepHours > 168)
+    throw new ApiError(400, "BAD_RETENTION", "接码历史保留 1 到 168 小时。")
+  if (!Number.isInteger(input.auditKeepDays) || input.auditKeepDays < 1 || input.auditKeepDays > 3650)
+    throw new ApiError(400, "BAD_RETENTION", "审计日志保留 1 到 3650 天。")
+  if (!Number.isInteger(input.queryKeepDays) || input.queryKeepDays < 1 || input.queryKeepDays > 3650)
+    throw new ApiError(400, "BAD_RETENTION", "查询记录保留 1 到 3650 天。")
+  if (!Number.isInteger(input.serverLogHours) || input.serverLogHours < 1 || input.serverLogHours > 168)
+    throw new ApiError(400, "BAD_RETENTION", "服务端日志保留 1 到 168 小时。")
   const adminBase = normalizeAdminBase(input.adminBase)
   if (!adminBase)
     throw new ApiError(400, "BAD_ADMIN_PATH", "后台路径需要 12 到 64 位小写字母、数字或短横线，且不能使用保留词。")
@@ -646,7 +664,9 @@ export async function updateSettings(
   await query(
     `UPDATE app_settings SET window_minutes = $1, message_limit = $2, guest_enabled = $3,
       guest_password_enc = CASE WHEN $4::text = '' THEN guest_password_enc ELSE $5 END,
-      auth_lock_epoch = auth_lock_epoch + $6, admin_base = $7, updated_at = now() WHERE id = 1`,
+      auth_lock_epoch = auth_lock_epoch + $6, admin_base = $7,
+      history_keep_hours = $8, audit_keep_days = $9, query_keep_days = $10, server_log_hours = $11,
+      updated_at = now() WHERE id = 1`,
     [
       input.windowMinutes,
       input.messageLimit,
@@ -655,8 +675,13 @@ export async function updateSettings(
       input.guestPassword ? encrypt(input.guestPassword) : null,
       passwordChanged || input.guestEnabled !== current.guest_enabled ? 1 : 0,
       adminBase,
+      input.historyKeepHours,
+      input.auditKeepDays,
+      input.queryKeepDays,
+      input.serverLogHours,
     ]
   )
+  await purgeRetention({ auditKeepDays: input.auditKeepDays, queryKeepDays: input.queryKeepDays, historyKeepHours: input.historyKeepHours })
   const guestIds = await assertDomainIds(input.guestDomainIds)
   await query(`DELETE FROM guest_domains`)
   for (const domainId of guestIds)
@@ -679,22 +704,28 @@ export async function listAudit(offset: number) {
   const total = await one<{ count: number }>(
     `SELECT count(*)::int AS count FROM audit_logs`
   )
-  const rows = await query(
+  const rows = await query<{ id: string; at: Date; actor_name: string | null; action: string; target: string | null; detail: unknown }>(
     `SELECT id, at, actor_name, action, target, detail FROM audit_logs ORDER BY at DESC LIMIT 20 OFFSET $1`,
     [offset]
   )
-  return { rows, total: total?.count ?? 0 }
+  return {
+    rows: rows.map((row) => ({ ...row, summary: describeAudit({ action: row.action, actorName: row.actor_name, target: row.target, detail: row.detail }) })),
+    total: total?.count ?? 0,
+  }
 }
 
 export async function listQueries(offset: number) {
   const total = await one<{ count: number }>(
     `SELECT count(*)::int AS count FROM query_logs`
   )
-  const rows = await query(
+  const rows = await query<{ id: string; at: Date; actor_name: string; address: string; outcome: string; count: number }>(
     `SELECT id, at, actor_name, address, outcome, count FROM query_logs ORDER BY at DESC LIMIT 20 OFFSET $1`,
     [offset]
   )
-  return { rows, total: total?.count ?? 0 }
+  return {
+    rows: rows.map((row) => ({ ...row, summary: describeQuery(row.outcome, row.count) })),
+    total: total?.count ?? 0,
+  }
 }
 export async function allDomains() {
   return query<{ id: string; name: string }>(

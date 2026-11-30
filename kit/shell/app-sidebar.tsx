@@ -20,7 +20,6 @@ import { isActive } from "./nav-active"
 import { NavMain } from "./nav-main"
 import { NavUser } from "./nav-user"
 import type { ShellConfig } from "./types"
-import { WorkspaceSwitcher } from "./workspace-switcher"
 
 export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Record<string, number> }) {
   const variant = useCustomizer((state) => state.sidebarVariant)
@@ -28,11 +27,24 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
   const direction = useCustomizer((state) => state.direction)
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
+  const Logo = config.brand.logo
 
   return (
     <Sidebar variant={variant} collapsible={collapsible} side={direction === "rtl" ? "right" : "left"}>
       <SidebarHeader>
-        <WorkspaceSwitcher workspaces={config.workspaces} labels={config.workspaceLabels} />
+        <SidebarMenu className="gap-0.5">
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" tooltip="返回接码" render={<Link href="/" onClick={() => setOpenMobile(false)} />}>
+              <div className="flex aspect-square size-8 items-center justify-center rounded-2xl bg-sidebar-primary text-sidebar-primary-foreground">
+                <Logo className="size-4" />
+              </div>
+              <div className="grid flex-1 text-start text-sm leading-tight">
+                <span className="truncate font-medium">{config.brand.name}</span>
+                <span className="truncate text-xs text-muted-foreground">返回首页</span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         {/* A real box, not display: contents (some screen readers drop those): the nav is the links' landmark. */}

@@ -25,6 +25,10 @@ export async function PUT(request: Request) {
       guestPassword: typeof body.guestPassword === "string" ? body.guestPassword : "",
       guestDomainIds,
       adminBase: typeof body.adminBase === "string" ? body.adminBase : "",
+      historyKeepHours: Number(body.historyKeepHours),
+      auditKeepDays: Number(body.auditKeepDays),
+      queryKeepDays: Number(body.queryKeepDays),
+      serverLogHours: Number(body.serverLogHours),
     })
     return json(await readSettings())
   } catch (error) {

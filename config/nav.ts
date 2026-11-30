@@ -6,20 +6,17 @@ import {
   ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
-  UserIcon,
   UsersIcon,
 } from "lucide-react"
 
 import type { NavGroup, NavLink } from "@/kit/shell/types"
-
-const account: NavLink = { title: "账号", href: "/account", icon: UserIcon }
 
 export function navigation(
   role: "admin" | "user" | "guest",
   adminBase?: string | null
 ): { nav: NavGroup[]; secondary: NavLink[] } {
   const inbox: NavLink = { title: "接码", href: "/", icon: InboxIcon, shortcut: "i" }
-  if (role !== "admin" || !adminBase) return { nav: [{ items: [inbox] }], secondary: [account] }
+  if (role !== "admin" || !adminBase) return { nav: [{ items: [inbox] }], secondary: [] }
   const root = `/${adminBase}`
   return {
     nav: [
@@ -55,7 +52,6 @@ export function navigation(
       },
     ],
     secondary: [
-      account,
       { title: "设置", href: `${root}/settings`, icon: SettingsIcon, shortcut: "s" },
     ],
   }

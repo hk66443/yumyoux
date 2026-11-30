@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 
 import { recordQuery } from "./audit"
+import { rememberInbox } from "./history"
 import { one, query } from "./db"
 import { ApiError } from "./http"
 import { extractCodes, htmlToText } from "./mail/codes"
@@ -88,7 +89,10 @@ export async function searchInbox(actor: Actor, input: { mode: string; prefix?: 
       cachedPayload = null
     }
   }
-  if (cachedPayload) return cachedPayload
+  if (cachedPayload) {
+    await rememberInbox(actor, { address: resolved.email, domain: resolved.domain, prefix: input.prefix ?? "", mode: input.mode, count: cachedPayload.messages.length })
+    return cachedPayload
+  }
 
   const hits = await counterHit(`quota:${actor.userId ?? actor.sessionId}`, 300)
   if (hits > 60) throw new ApiError(429, "RATE_LIMIT", "查询过于频繁，请稍后再试。")
@@ -115,6 +119,7 @@ export async function searchInbox(actor: Actor, input: { mode: string; prefix?: 
   const payload = payloadOf(resolved.email, settings.window_minutes, settings.message_limit, messages)
   await cacheSet(cacheKey, JSON.stringify(payload), messages.length === 0 ? 2 : 3)
   await recordQuery({ actorId: actor.userId, actorName: actor.username, address: resolved.email, outcome: messages.length ? "ok" : "empty", count: messages.length })
+  await rememberInbox(actor, { address: resolved.email, domain: resolved.domain, prefix: input.prefix ?? "", mode: input.mode, count: messages.length })
   return payload
 }
 

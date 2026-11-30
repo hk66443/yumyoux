@@ -33,6 +33,7 @@ export function warnRedisOnce(): void {
   log("WARN", "Redis 不可用，本次操作已降级到进程内存")
 }
 
-export function recentLogs(): LogEntry[] {
-  return [...buffer].reverse()
+export function recentLogs(maxAgeMs = 24 * 60 * 60 * 1000): LogEntry[] {
+  const cutoff = Date.now() - maxAgeMs
+  return [...buffer].filter((entry) => Date.parse(entry.at) >= cutoff).reverse()
 }

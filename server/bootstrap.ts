@@ -4,7 +4,8 @@ import { join } from "node:path"
 import { hashPassword } from "./passwords"
 import { one, query, getPool } from "./db"
 import { log } from "./log"
-import { ensureAdminBase } from "./settings"
+import { purgeRetention } from "./retention"
+import { ensureAdminBase, getSettings } from "./settings"
 
 export async function bootstrap(): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -24,6 +25,7 @@ export async function bootstrap(): Promise<void> {
   }
   const adminBase = await ensureAdminBase()
   log("INFO", `后台路径 /${adminBase}`)
-  await query(`DELETE FROM audit_logs WHERE at < now() - interval '180 days'`)
+  const settings = await getSettings()
+  await purgeRetention({ auditKeepDays: settings.audit_keep_days, queryKeepDays: settings.query_keep_days, historyKeepHours: settings.history_keep_hours })
   log("INFO", "服务已启动")
 }

@@ -9,11 +9,15 @@ export type Settings = {
   guest_password_enc: string | null
   auth_lock_epoch: string
   admin_base: string
+  history_keep_hours: number
+  audit_keep_days: number
+  query_keep_days: number
+  server_log_hours: number
 }
 
 export async function getSettings(): Promise<Settings> {
   const row = await one<Settings>(
-    `SELECT window_minutes, message_limit, guest_enabled, guest_password_enc, auth_lock_epoch::text, admin_base FROM app_settings WHERE id = 1`
+    `SELECT window_minutes, message_limit, guest_enabled, guest_password_enc, auth_lock_epoch::text, admin_base, history_keep_hours, audit_keep_days, query_keep_days, server_log_hours FROM app_settings WHERE id = 1`
   )
   if (!row) throw new Error("设置未初始化。")
   return row

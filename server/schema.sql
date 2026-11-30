@@ -101,3 +101,19 @@ INSERT INTO app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS github_repo text NOT NULL DEFAULT '';
 
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS admin_base text NOT NULL DEFAULT '';
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS history_keep_hours int NOT NULL DEFAULT 24;
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS audit_keep_days int NOT NULL DEFAULT 180;
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS query_keep_days int NOT NULL DEFAULT 30;
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS server_log_hours int NOT NULL DEFAULT 24;
+
+CREATE TABLE IF NOT EXISTS inbox_history (
+  id uuid PRIMARY KEY,
+  owner_key text NOT NULL,
+  address text NOT NULL,
+  domain_name text NOT NULL,
+  prefix text NOT NULL DEFAULT '',
+  mode text NOT NULL,
+  count int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS inbox_history_owner_idx ON inbox_history (owner_key, created_at DESC);
